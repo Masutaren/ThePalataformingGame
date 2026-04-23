@@ -1,0 +1,6 @@
+/build/
+/.gradle/
+/nbproject/private/
+/nbproject/project.properties
+/nbproject/genfiles.properties
+*.log
