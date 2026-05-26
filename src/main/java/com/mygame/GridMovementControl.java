@@ -18,9 +18,19 @@ public class GridMovementControl extends AbstractControl implements ActionListen
         void onMoveCompleted(int gridX, int gridZ);
     }
 
-    private final Player    player;
-    private final GridLevel level;
-    private MoveListener    moveListener;
+    /**
+     * Intercepta cada intento de movimiento antes de ejecutarlo.
+     * Devuelve true si el movimiento esta permitido (puede tener efectos laterales:
+     * empujar bloques, recoger liftables, etc.).
+     */
+    public interface MoveInterceptor {
+        boolean onBeforeMove(int fromX, int fromZ, int toX, int toZ, int dx, int dz);
+    }
+
+    private final Player       player;
+    private final GridLevel    level;
+    private MoveListener       moveListener;
+    private MoveInterceptor    moveInterceptor;
 
     private final Vector3f startPos  = new Vector3f();
     private final Vector3f targetPos = new Vector3f();
@@ -29,6 +39,9 @@ public class GridMovementControl extends AbstractControl implements ActionListen
     private float   moveTimer = 0f;
     private boolean moving    = false;
 
+    // Ultima direccion de movimiento (para que el jugador "mire" hacia alli al interactuar)
+    private int lastDX = 1, lastDZ = 0;
+
     private static final float MOVE_DURATION = 0.15f;
 
     public GridMovementControl(Player player, GridLevel level) {
@@ -36,11 +49,11 @@ public class GridMovementControl extends AbstractControl implements ActionListen
         this.level  = level;
     }
 
-    public void setMoveListener(MoveListener listener) {
-        this.moveListener = listener;
-    }
-
+    public void setMoveListener(MoveListener listener)         { this.moveListener    = listener;    }
+    public void setMoveInterceptor(MoveInterceptor interceptor){ this.moveInterceptor = interceptor; }
     public boolean isMoving() { return moving; }
+    public int getLastDX()    { return lastDX; }
+    public int getLastDZ()    { return lastDZ; }
 
     @Override
     protected void controlUpdate(float tpf) {
@@ -77,10 +90,18 @@ public class GridMovementControl extends AbstractControl implements ActionListen
             default          -> { return; }
         }
 
-        int newX = player.getGridX() + dx;
-        int newZ = player.getGridZ() + dz;
+        int fromX = player.getGridX(), fromZ = player.getGridZ();
+        int newX  = fromX + dx,        newZ  = fromZ + dz;
 
-        if (level.canMoveTo(player.getGridX(), player.getGridZ(), newX, newZ)) {
+        boolean allowed;
+        if (moveInterceptor != null) {
+            allowed = moveInterceptor.onBeforeMove(fromX, fromZ, newX, newZ, dx, dz);
+        } else {
+            allowed = level.canMoveTo(fromX, fromZ, newX, newZ);
+        }
+
+        if (allowed) {
+            lastDX = dx; lastDZ = dz;
             startPos.set(spatial.getLocalTranslation());
             targetPos.set(level.toPlayerPos(newX, newZ));
             player.setGridPosition(newX, newZ);

@@ -20,6 +20,29 @@ public class GridLevel {
 
     public static final int LEVEL_COUNT = 3;
 
+    // ── Definición de colectable ──────────────────────────────────────────────
+    public static class CollectibleDef {
+        public final int x, z;
+        public final CollectibleType type;
+
+        public CollectibleDef(int x, int z, CollectibleType type) {
+            this.x    = x;
+            this.z    = z;
+            this.type = type;
+        }
+    }
+
+    // ── Definición de objeto movible ─────────────────────────────────────────
+    // Todos los objetos son empujables Y levantables; no hay distincion de tipo.
+    public static class ObjectDef {
+        public final int x, z;
+
+        public ObjectDef(int x, int z) {
+            this.x = x;
+            this.z = z;
+        }
+    }
+
     // ── Definición de enemigo ─────────────────────────────────────────────────
     public static class EnemyDef {
         public final int startX, startZ;
@@ -40,18 +63,25 @@ public class GridLevel {
     }
 
     // ── Campos ────────────────────────────────────────────────────────────────
-    private final String          name;
-    private final CellType[][]    grid;
-    private final int             startX, startZ;
-    private final int             goalX,  goalZ;
-    private final List<int[]>     collectibles;
-    private final List<EnemyDef>  enemies;
+    private final String               name;
+    private final CellType[][]         grid;
+    private final int                  startX, startZ;
+    private final int                  goalX,  goalZ;
+    private final List<CollectibleDef> collectibles;
+    private final List<EnemyDef>       enemies;
+    private final List<ObjectDef>      objects;
+    /** Tiempo limite en segundos para 3 estrellas (oro). */
+    private final float goldTime;
+    /** Tiempo limite en segundos para 2 estrellas (plata). */
+    private final float silverTime;
 
     public GridLevel(String name, CellType[][] grid,
                      int startX, int startZ,
                      int goalX,  int goalZ,
-                     List<int[]> collectibles,
-                     List<EnemyDef> enemies) {
+                     List<CollectibleDef> collectibles,
+                     List<EnemyDef> enemies,
+                     List<ObjectDef> objects,
+                     float goldTime, float silverTime) {
         this.name         = name;
         this.grid         = grid;
         this.startX       = startX;
@@ -60,18 +90,24 @@ public class GridLevel {
         this.goalZ        = goalZ;
         this.collectibles = collectibles;
         this.enemies      = enemies;
+        this.objects      = objects;
+        this.goldTime     = goldTime;
+        this.silverTime   = silverTime;
     }
 
     // ── Accesores ─────────────────────────────────────────────────────────────
-    public String          getName()         { return name;           }
-    public int             getWidth()        { return grid[0].length; }
-    public int             getDepth()        { return grid.length;    }
-    public int             getStartX()       { return startX;         }
-    public int             getStartZ()       { return startZ;         }
-    public int             getGoalX()        { return goalX;          }
-    public int             getGoalZ()        { return goalZ;          }
-    public List<int[]>     getCollectibles() { return collectibles;   }
-    public List<EnemyDef>  getEnemies()      { return enemies;        }
+    public String                getName()         { return name;           }
+    public int                   getWidth()        { return grid[0].length; }
+    public int                   getDepth()        { return grid.length;    }
+    public int                   getStartX()       { return startX;         }
+    public int                   getStartZ()       { return startZ;         }
+    public int                   getGoalX()        { return goalX;          }
+    public int                   getGoalZ()        { return goalZ;          }
+    public List<CollectibleDef>  getCollectibles() { return collectibles;   }
+    public List<EnemyDef>        getEnemies()      { return enemies;        }
+    public List<ObjectDef>       getObjects()      { return objects;        }
+    public float                 getGoldTime()     { return goldTime;       }
+    public float                 getSilverTime()   { return silverTime;     }
 
     public CellType getCell(int x, int z) {
         if (x < 0 || z < 0 || x >= getWidth() || z >= getDepth()) return CellType.VOID;
@@ -120,8 +156,10 @@ public class GridLevel {
             String name, String[] rows,
             int startX, int startZ,
             int goalX,  int goalZ,
-            List<int[]> collectibles,
-            List<EnemyDef> enemies) {
+            List<CollectibleDef> collectibles,
+            List<EnemyDef> enemies,
+            List<ObjectDef> objects,
+            float goldTime, float silverTime) {
 
         int depth = rows.length;
         int width = rows[0].length();
@@ -138,7 +176,8 @@ public class GridLevel {
                 };
             }
         }
-        return new GridLevel(name, grid, startX, startZ, goalX, goalZ, collectibles, enemies);
+        return new GridLevel(name, grid, startX, startZ, goalX, goalZ,
+                             collectibles, enemies, objects, goldTime, silverTime);
     }
 
     // =========================================================================
@@ -161,6 +200,9 @@ public class GridLevel {
     //
     // Colectables: (3,1) y (6,7)
     // =========================================================================
+    // Nivel 0 modificado:
+    //   z=7 ampliado a x=8 (estacionamiento del bloque empujable).
+    //   PUSHABLE en (7,7): el jugador debe empujarlo ESTE a (8,7) para pasar a la META.
     private static GridLevel createLevel0() {
         return buildFromChars(
             "Despegue",
@@ -172,13 +214,21 @@ public class GridLevel {
                 "VVVRRRVVV",   // z=4   R en x=3,4,5
                 "VVVFVVVVV",   // z=5
                 "VVVFVVVVV",   // z=6
-                "VVVFFFFFV",   // z=7
+                "VVVFFFFFF",   // z=7   x=8 ahora es FLOOR (estacionamiento)
                 "VVVVVVVGV",   // z=8
             },
             1, 1,
             7, 8,
-            List.of(new int[]{3, 1}, new int[]{6, 7}),
-            List.of()
+            List.of(
+                new CollectibleDef(3, 1, CollectibleType.KEY),   // llave: inicio del corredor
+                new CollectibleDef(6, 7, CollectibleType.COIN)   // moneda: antes del bloque
+            ),
+            List.of(),
+            List.of(
+                new ObjectDef(7, 7)   // bloque que obstruye la meta
+            ),
+            90f,   // oro: completar en menos de 90 s
+            150f   // plata: completar en menos de 150 s
         );
     }
 
@@ -204,6 +254,11 @@ public class GridLevel {
     // Lado izquierdo (x≤3) es zona segura; cruzar el puente requiere timing
     // Colectables: (3,3) y (6,5)
     // =========================================================================
+    // Nivel 1 modificado:
+    //   (3,3) cambiado a VOID: crea una brecha en el corredor izquierdo.
+    //   LIFTABLE en (2,3): el jugador lo recoge caminando encima,
+    //   luego lo coloca en (3,3) con E para crear un puente y cruzar.
+    //   La LLAVE se mueve a (4,3), al otro lado de la brecha.
     private static GridLevel createLevel1() {
         return buildFromChars(
             "El Corredor",
@@ -211,7 +266,7 @@ public class GridLevel {
                 "VVVVVVVVVV",   // z=0   ancho: 10
                 "VFFFVVFFFV",   // z=1
                 "VFVVVVVVFV",   // z=2
-                "VFFFFVFFFV",   // z=3
+                "VFFVFVFFFV",   // z=3   (3,3)=VOID (brecha); (2,3)=F con LIFTABLE; (4,3)=F con KEY
                 "VVVVFVVFVV",   // z=4
                 "VVVFFFFFVV",   // z=5
                 "VVVVVFVVVV",   // z=6
@@ -221,15 +276,23 @@ public class GridLevel {
             },
             1, 1,
             5, 9,
-            List.of(new int[]{3, 3}, new int[]{6, 5}),
+            List.of(
+                new CollectibleDef(4, 3, CollectibleType.KEY),   // llave: al otro lado de la brecha
+                new CollectibleDef(6, 5, CollectibleType.COIN)   // moneda: puente central (riesgo)
+            ),
             List.of(
                 new EnemyDef(
                     8, 1,                           // inicio (lado derecho)
                     -1, 0,                          // mira al oeste
-                    3,                              // visión 3 casillas
+                    3,                              // vision 3 casillas
                     new int[][]{{8, 1}, {7, 4}}     // patrulla con A*
                 )
-            )
+            ),
+            List.of(
+                new ObjectDef(2, 3)   // cubo para puentear la brecha
+            ),
+            120f,  // oro: < 2 min
+            210f   // plata: < 3.5 min
         );
     }
 
@@ -275,7 +338,11 @@ public class GridLevel {
             },
             1, 1,
             5, 9,
-            List.of(new int[]{5, 1}, new int[]{5, 5}),
+            List.of(
+                new CollectibleDef(5, 1, CollectibleType.KEY),   // llave 1: corredor superior (enemigo 1)
+                new CollectibleDef(5, 5, CollectibleType.KEY),   // llave 2: corredor central
+                new CollectibleDef(4, 7, CollectibleType.COIN)   // moneda: rampa inferior (enemigo 2)
+            ),
             List.of(
                 new EnemyDef(
                      9,  1,                          // corredor superior
@@ -286,10 +353,13 @@ public class GridLevel {
                 new EnemyDef(
                      3,  7,                          // rampa inferior izquierda
                      1,  0,                          // mira al este
-                     2,                              // visión corta (bloqueada por RAISED)
+                     2,                              // vision corta (bloqueada por RAISED)
                     new int[][]{{ 3, 7}, { 7, 7}}    // A* sube y baja por (5,7)R
                 )
-            )
+            ),
+            List.of(),  // sin objetos movibles en este nivel
+            150f,   // oro: < 2.5 min
+            270f    // plata: < 4.5 min
         );
     }
 }
