@@ -10,7 +10,7 @@ public class Main extends SimpleApplication {
         Main app = new Main();
 
         AppSettings settings = new AppSettings(true);
-        settings.setTitle("Simulacion Alienigena");
+        settings.setTitle("CUBIC IQ");
         settings.setResolution(1280, 720);
         settings.setFrameRate(60);
         settings.setSamples(4);
@@ -25,6 +25,9 @@ public class Main extends SimpleApplication {
         inputManager.deleteMapping(INPUT_MAPPING_EXIT);
         flyCam.setEnabled(false);
         viewPort.setBackgroundColor(new ColorRGBA(0.05f, 0.05f, 0.1f, 1f));
+        setDisplayStatView(false);
+        setDisplayFps(false);
+        SoundManager.init(getRootNode(), getAssetManager());
         stateManager.attach(new MenuState());
     }
 }

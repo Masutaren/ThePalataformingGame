@@ -27,10 +27,20 @@ public class GridMovementControl extends AbstractControl implements ActionListen
         boolean onBeforeMove(int fromX, int fromZ, int toX, int toZ, int dx, int dz);
     }
 
+    /**
+     * Traduce un nombre de accion (MoveNorth/South/West/East) a desplazamiento
+     * de grid {dx, dz} segun la orientacion relativa de la camara.
+     * Si devuelve {0,0} el movimiento se ignora.
+     */
+    public interface DirectionMapper {
+        int[] map(String actionName);
+    }
+
     private final Player       player;
     private final GridLevel    level;
     private MoveListener       moveListener;
     private MoveInterceptor    moveInterceptor;
+    private DirectionMapper    directionMapper;
 
     private final Vector3f startPos  = new Vector3f();
     private final Vector3f targetPos = new Vector3f();
@@ -51,6 +61,7 @@ public class GridMovementControl extends AbstractControl implements ActionListen
 
     public void setMoveListener(MoveListener listener)         { this.moveListener    = listener;    }
     public void setMoveInterceptor(MoveInterceptor interceptor){ this.moveInterceptor = interceptor; }
+    public void setDirectionMapper(DirectionMapper mapper)     { this.directionMapper = mapper;      }
     public boolean isMoving() { return moving; }
     public int getLastDX()    { return lastDX; }
     public int getLastDZ()    { return lastDZ; }
@@ -82,12 +93,18 @@ public class GridMovementControl extends AbstractControl implements ActionListen
         if (!isPressed || moving || !isEnabled()) return;
 
         int dx = 0, dz = 0;
-        switch (name) {
-            case "MoveNorth" -> dz = -1;
-            case "MoveSouth" -> dz =  1;
-            case "MoveWest"  -> dx = -1;
-            case "MoveEast"  -> dx =  1;
-            default          -> { return; }
+        if (directionMapper != null) {
+            int[] d = directionMapper.map(name);
+            dx = d[0]; dz = d[1];
+            if (dx == 0 && dz == 0) return;
+        } else {
+            switch (name) {
+                case "MoveNorth" -> dz = -1;
+                case "MoveSouth" -> dz =  1;
+                case "MoveWest"  -> dx = -1;
+                case "MoveEast"  -> dx =  1;
+                default          -> { return; }
+            }
         }
 
         int fromX = player.getGridX(), fromZ = player.getGridZ();

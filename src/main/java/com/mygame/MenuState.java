@@ -3,17 +3,21 @@ package com.mygame;
 import com.jme3.app.Application;
 import com.jme3.app.SimpleApplication;
 import com.jme3.app.state.BaseAppState;
+import com.jme3.asset.AssetManager;
 import com.jme3.font.BitmapFont;
 import com.jme3.font.BitmapText;
 import com.jme3.input.KeyInput;
 import com.jme3.input.controls.ActionListener;
 import com.jme3.input.controls.KeyTrigger;
 import com.jme3.math.ColorRGBA;
+import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
 
 public class MenuState extends BaseAppState {
 
-    private Node guiNode;
+    private Node      guiNode;
+    private Geometry  background;
+    private Geometry  separator;
     private BitmapText titleText;
     private BitmapText subtitleText;
     private BitmapText playText;
@@ -25,67 +29,86 @@ public class MenuState extends BaseAppState {
 
     private final ActionListener listener = (name, isPressed, tpf) -> {
         if (!isPressed) return;
-        if (ACT_PLAY.equals(name)) startGame();
-        else if (ACT_QUIT.equals(name)) getApplication().stop();
+        SoundManager.playUI();
+        if (ACT_PLAY.equals(name)) {
+            getStateManager().detach(this);
+            getStateManager().attach(new LevelSelectState());
+        } else if (ACT_QUIT.equals(name)) {
+            getApplication().stop();
+        }
     };
 
     @Override
     protected void initialize(Application app) {
-        SimpleApplication sa = (SimpleApplication) app;
-        guiNode = sa.getGuiNode();
-        BitmapFont font = sa.getAssetManager().loadFont("Interface/Fonts/Default.fnt");
+        SimpleApplication sa  = (SimpleApplication) app;
+        guiNode               = sa.getGuiNode();
+        AssetManager am       = app.getAssetManager();
+        BitmapFont font        = am.loadFont("Interface/Fonts/Default.fnt");
+        float base             = font.getCharSet().getRenderedSize();
 
         int w = app.getCamera().getWidth();
         int h = app.getCamera().getHeight();
+        float cx = w / 2f, cy = h / 2f;
 
-        titleText = makeText(font, "SIMULACION ALIENIGENA", 36f, ColorRGBA.Cyan);
-        subtitleText = makeText(font, "Demuestra tu inteligencia para escapar...", 16f, ColorRGBA.LightGray);
-        playText = makeText(font, "[ENTER]  JUGAR", 24f, ColorRGBA.Green);
-        quitText = makeText(font, "[ESC]    SALIR", 24f, ColorRGBA.Red);
-        controlsText = makeText(font,
-                "WASD / Flechas: Mover   |   ESC: Pausa   |   R: Reiniciar", 13f, ColorRGBA.Gray);
+        // ── Fondo ─────────────────────────────────────────────────────────────
+        background = Shapes.quad(am, "MenuBg", w, h,
+                new ColorRGBA(0.04f, 0.04f, 0.10f, 1f));
+        background.setLocalTranslation(0, 0, -2);
 
-        float cx = w / 2f;
-        float cy = h / 2f;
+        // ── Separador decorativo ──────────────────────────────────────────────
+        separator = Shapes.quad(am, "MenuSep", w * 0.5f, 2f,
+                new ColorRGBA(0.3f, 0.5f, 0.9f, 1f));
+        separator.setLocalTranslation(cx - w * 0.25f, cy + 75f, -1);
 
+        // ── Titulo ────────────────────────────────────────────────────────────
+        titleText = bt(font, "Cubic IQ", base * 3.2f,
+                new ColorRGBA(0.35f, 0.75f, 1.0f, 1f));
         titleText.setLocalTranslation(cx - titleText.getLineWidth() / 2f, cy + 160f, 0);
-        subtitleText.setLocalTranslation(cx - subtitleText.getLineWidth() / 2f, cy + 110f, 0);
-        playText.setLocalTranslation(cx - playText.getLineWidth() / 2f, cy + 40f, 0);
-        quitText.setLocalTranslation(cx - quitText.getLineWidth() / 2f, cy - 10f, 0);
-        controlsText.setLocalTranslation(cx - controlsText.getLineWidth() / 2f, 30f, 0);
 
-        app.getInputManager().addMapping(ACT_PLAY, new KeyTrigger(KeyInput.KEY_RETURN),
-                                                   new KeyTrigger(KeyInput.KEY_NUMPADENTER));
+        // ── Subtitulo ─────────────────────────────────────────────────────────
+        subtitleText = bt(font, "Demuestra tu inteligencia en geometria basica...", base * 1.1f,
+                new ColorRGBA(0.55f, 0.65f, 0.80f, 1f));
+        subtitleText.setLocalTranslation(cx - subtitleText.getLineWidth() / 2f, cy + 108f, 0);
+
+        // ── Opciones ──────────────────────────────────────────────────────────
+        playText = bt(font, "[  ENTER  ]   JUGAR", base * 1.8f,
+                new ColorRGBA(0.25f, 0.90f, 0.45f, 1f));
+        playText.setLocalTranslation(cx - playText.getLineWidth() / 2f, cy + 30f, 0);
+
+        quitText = bt(font, "[  ESC  ]   SALIR", base * 1.4f,
+                new ColorRGBA(0.75f, 0.25f, 0.25f, 1f));
+        quitText.setLocalTranslation(cx - quitText.getLineWidth() / 2f, cy - 22f, 0);
+
+        // ── Controles ─────────────────────────────────────────────────────────
+        controlsText = bt(font,
+                "WASD: Mover   |   Flechas [izq/der]: Rotar camara   |   E: Interactuar   |   R: Reiniciar",
+                base * 0.85f, new ColorRGBA(0.35f, 0.35f, 0.45f, 1f));
+        controlsText.setLocalTranslation(cx - controlsText.getLineWidth() / 2f, 28f, 0);
+
+        // ── Input ─────────────────────────────────────────────────────────────
+        app.getInputManager().addMapping(ACT_PLAY,
+                new KeyTrigger(KeyInput.KEY_RETURN), new KeyTrigger(KeyInput.KEY_NUMPADENTER));
         app.getInputManager().addMapping(ACT_QUIT, new KeyTrigger(KeyInput.KEY_ESCAPE));
         app.getInputManager().addListener(listener, ACT_PLAY, ACT_QUIT);
-
         app.getInputManager().setCursorVisible(false);
-    }
-
-    private BitmapText makeText(BitmapFont font, String text, float size, ColorRGBA color) {
-        BitmapText bt = new BitmapText(font);
-        bt.setSize(size);
-        bt.setColor(color);
-        bt.setText(text);
-        return bt;
-    }
-
-    private void startGame() {
-        getStateManager().detach(this);
-        getStateManager().attach(new GameState());
     }
 
     @Override
     protected void onEnable() {
+        guiNode.attachChild(background);
+        guiNode.attachChild(separator);
         guiNode.attachChild(titleText);
         guiNode.attachChild(subtitleText);
         guiNode.attachChild(playText);
         guiNode.attachChild(quitText);
         guiNode.attachChild(controlsText);
+        SoundManager.startMusic();
     }
 
     @Override
     protected void onDisable() {
+        background.removeFromParent();
+        separator.removeFromParent();
         titleText.removeFromParent();
         subtitleText.removeFromParent();
         playText.removeFromParent();
@@ -98,5 +121,13 @@ public class MenuState extends BaseAppState {
         app.getInputManager().removeListener(listener);
         if (app.getInputManager().hasMapping(ACT_PLAY)) app.getInputManager().deleteMapping(ACT_PLAY);
         if (app.getInputManager().hasMapping(ACT_QUIT)) app.getInputManager().deleteMapping(ACT_QUIT);
+    }
+
+    private BitmapText bt(BitmapFont font, String text, float size, ColorRGBA color) {
+        BitmapText t = new BitmapText(font, false);
+        t.setSize(size);
+        t.setColor(color);
+        t.setText(text);
+        return t;
     }
 }

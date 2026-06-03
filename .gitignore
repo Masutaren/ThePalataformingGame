@@ -1,6 +1,29 @@
+# Compilados y cache de Gradle
 /build/
 /.gradle/
+
+# Archivos de NetBeans
 /nbproject/private/
 /nbproject/project.properties
 /nbproject/genfiles.properties
+
+# Logs
 *.log
+*.class
+
+# Archivos de IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Modelos 3D del proyecto original (no usados en el juego final)
+assets/Models/
+
+# Progreso del juego (se genera en tiempo de ejecucion)
+save.dat
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
